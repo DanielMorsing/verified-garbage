@@ -60,138 +60,6 @@ theorem inames_of_noCalls : ∀ {c : Prog isa}, c.noCalls = true → inames c = 
   | .frame .., h => by simp [Code.noCalls] at h
   | .icall .., h => by simp [Code.noCalls] at h
 
-/-- A store of `w / 8` zero bytes at offset `hi` from `q`, after the bytes
-from `lo` to `hi` zeroed, is the bytes from `lo` to `hi + w / 8` zeroed. -/
-theorem zeroOn_writeW_top (q : Addr) {lo hi w : Nat} (hl : lo ≤ hi) (hh : hi + w / 8 ≤ 2 ^ 64) (m : Mem) :
-    (zeroOn q lo hi m).writeW (q + BitVec.ofNat 64 hi) (0 : BitVec w) = zeroOn q lo (hi + w / 8) m := by
-  funext x
-  have e := Offset.lt_iff x q (d := hi) (n := w / 8) hh
-  simp only [zeroOn, Mem.writeW, Mem.write]
-  generalize (x - (q + BitVec.ofNat 64 hi)).toNat = r at e ⊢
-  generalize (x - q).toNat = d at e ⊢
-  repeat' split
-  all_goals first | (exfalso; omega) | rfl | simp
-
-/-- Zeroing changes memory only in the bytes zeroed. -/
-theorem zeroOn_frame (q : Addr) {lo hi : Nat} (h : hi ≤ 2 ^ 64) (m : Mem) :
-    Frame [⟨q + BitVec.ofNat 64 lo, hi - lo⟩] m (zeroOn q lo hi m) := by
-  intro x hx
-  have hc := hx _ (List.mem_singleton_self _)
-  simp only [Region.Contains] at hc
-  by_cases hlo : lo ≤ hi
-  · have e := Offset.lt_iff x q (d := lo) (n := hi - lo) (by omega_using [hlo, h])
-    simp only [zeroOn]
-    split
-    · next h' => exfalso; exact hc (by have := e.mpr ⟨h'.1, by omega_using [h'.2, hlo]⟩; omega_using [this])
-    · rfl
-  · simp only [zeroOn]
-    split
-    · next h' => exfalso; omega_using [h'.1, h'.2, hlo]
-    · rfl
-
-/-- `wipeStores off w` from `u`, whose `ecx` is zero and whose `esp` is `E`,
-which may write the `L` bytes at offset `b` from `E`, from `off` to
-`off + 4 W` among them: it zeroes the bytes at offsets `off` to `off + 4 w`
-from `E`. -/
-theorem wipeStores_zero (E : BitVec 32) (off W b L : Nat) (hb : b ≤ off) (hL : off + 4 * W ≤ b + L)
-    (hq : E.toNat + b + L ≤ 2 ^ 32) (u : State)
-    (h0 : u.gpr .ecx = 0) (h1 : u.gpr .esp = E)
-    (hw : (⟨E.setWidth 64 + BitVec.ofNat 64 b, L⟩ : Region) ∈ u.wr) :
-    ∀ w, w ≤ W → execBlock isa (wipeStores off w) u =
-      some ({ u with mem := zeroOn (E.setWidth 64) off (off + 4 * w) u.mem }, wipeTrace4 E off w)
-  | 0, _ => by
-    simp only [wipeStores, List.range_zero, List.map_nil, execBlock, Nat.mul_zero, Nat.add_zero, zeroOn_self,
-      wipeTrace4]
-  | w + 1, hk => by
-    have hlt : E.toNat + (off + 4 * w) < 2 ^ 32 := by omega_using [hk, hq, hL]
-    have ha : (E + BitVec.ofNat 32 (off + 4 * w)).setWidth 64 = E.setWidth 64 + BitVec.ofNat 64 (off + 4 * w) :=
-      addr_eq hlt
-    rw [wipeStores_succ, execBlock_append, wipeStores_zero E off W b L hb hL hq u h0 h1 hw w (by omega_using [hk])]
-    have hin : InRegions ({ u with mem := zeroOn (E.setWidth 64) off (off + 4 * w) u.mem } : State).wr
-        ((({ u with mem := zeroOn (E.setWidth 64) off (off + 4 * w) u.mem } : State).gpr .esp +
-          BitVec.ofNat 32 (off + 4 * w)).setWidth 64) 4 :=
-      ⟨_, hw, by
-        show (⟨E.setWidth 64 + BitVec.ofNat 64 b, L⟩ : Region).Contains
-          ((u.gpr .esp + BitVec.ofNat 32 (off + 4 * w)).setWidth 64) 4
-        rw [h1, ha]
-        exact Offset.contains _ (by omega_using [hb]) (by omega_using [hk, hL]) (by omega_using [hk, hq])⟩
-    simp only [Option.bind_some, execBlock, isa, exec, State.store32, State.ea, hin, ↓reduceIte,
-      Option.map_some, addrs, List.map_cons, List.map_nil, List.append_nil, Option.some.injEq, Prod.mk.injEq]
-    refine ⟨?_, ?_⟩
-    · show { u with mem := ((zeroOn (E.setWidth 64) off (off + 4 * w) u.mem).writeW
-          ((u.gpr .esp + BitVec.ofNat 32 (off + 4 * w)).setWidth 64) (u.gpr .ecx)) } = _
-      rw [h1, h0, ha, zeroOn_writeW_top _ (by omega_using []) (by omega_using [hk, hq, hL]),
-        show off + 4 * w + 32 / 8 = off + 4 * (w + 1) by omega_using []]
-    · show wipeTrace4 E off w ++ [.addr ((u.gpr .esp + BitVec.ofNat 32 (off + 4 * w)).setWidth 64)] = _
-      rw [h1]
-      simp only [wipeTrace4, List.range_succ, List.map_append, List.map_cons, List.map_nil]
-
-/-- `wipeStores16 off w` from `u`, whose `xmm0` is zero and whose `esp` is
-`E`, which may write the `L` bytes at offset `b` from `E`, from `off` to
-`off + 16 W` among them: it zeroes the bytes at offsets `off` to
-`off + 16 w` from `E`. -/
-theorem wipeStores16_zero (E : BitVec 32) (off W b L : Nat) (hb : b ≤ off) (hL : off + 16 * W ≤ b + L)
-    (hq : E.toNat + b + L ≤ 2 ^ 32) (u : State)
-    (h0 : u.xmm .xmm0 = 0) (h1 : u.gpr .esp = E)
-    (hw : (⟨E.setWidth 64 + BitVec.ofNat 64 b, L⟩ : Region) ∈ u.wr) :
-    ∀ w, w ≤ W → execBlock isa (wipeStores16 off w) u =
-      some ({ u with mem := zeroOn (E.setWidth 64) off (off + 16 * w) u.mem }, wipeTrace16 E off w)
-  | 0, _ => by
-    simp only [wipeStores16, List.range_zero, List.map_nil, execBlock, Nat.mul_zero, Nat.add_zero, zeroOn_self,
-      wipeTrace16]
-  | w + 1, hk => by
-    have hlt : E.toNat + (off + 16 * w) < 2 ^ 32 := by omega_using [hk, hq, hL]
-    have ha : (E + BitVec.ofNat 32 (off + 16 * w)).setWidth 64 = E.setWidth 64 + BitVec.ofNat 64 (off + 16 * w) :=
-      addr_eq hlt
-    rw [wipeStores16_succ, execBlock_append, wipeStores16_zero E off W b L hb hL hq u h0 h1 hw w (by omega_using [hk])]
-    have hin : InRegions ({ u with mem := zeroOn (E.setWidth 64) off (off + 16 * w) u.mem } : State).wr
-        ((({ u with mem := zeroOn (E.setWidth 64) off (off + 16 * w) u.mem } : State).gpr .esp +
-          BitVec.ofNat 32 (off + 16 * w)).setWidth 64) 16 :=
-      ⟨_, hw, by
-        show (⟨E.setWidth 64 + BitVec.ofNat 64 b, L⟩ : Region).Contains
-          ((u.gpr .esp + BitVec.ofNat 32 (off + 16 * w)).setWidth 64) 16
-        rw [h1, ha]
-        exact Offset.contains _ (by omega_using [hb]) (by omega_using [hk, hL]) (by omega_using [hk, hq])⟩
-    simp only [Option.bind_some, execBlock, isa, exec, State.store128, State.ea, hin, ↓reduceIte,
-      Option.map_some, addrs, List.map_cons, List.map_nil, List.append_nil, Option.some.injEq, Prod.mk.injEq]
-    refine ⟨?_, ?_⟩
-    · show { u with mem := ((zeroOn (E.setWidth 64) off (off + 16 * w) u.mem).writeW
-          ((u.gpr .esp + BitVec.ofNat 32 (off + 16 * w)).setWidth 64) (u.xmm .xmm0)) } = _
-      rw [h1, h0, ha, zeroOn_writeW_top _ (by omega_using []) (by omega_using [hk, hq, hL]),
-        show off + 16 * w + 128 / 8 = off + 16 * (w + 1) by omega_using []]
-    · show wipeTrace16 E off w ++ [.addr ((u.gpr .esp + BitVec.ofNat 32 (off + 16 * w)).setWidth 64)] = _
-      rw [h1]
-      simp only [wipeTrace16, List.range_succ, List.map_append, List.map_cons, List.map_nil]
-
-/-- `wipe off words` from `u`, whose `esp` is `E`, which may write the
-`4 words` bytes at offset `off` from `E`: it sets `xmm0` and `ecx` to zero
-and zeroes them. -/
-theorem wipe_zero (E : BitVec 32) (off words : Nat) (hq : E.toNat + off + 4 * words ≤ 2 ^ 32)
-    (u : State) (h1 : u.gpr .esp = E) (hw : (⟨E.setWidth 64 + BitVec.ofNat 64 off, 4 * words⟩ : Region) ∈ u.wr) :
-    execBlock isa (Impl.StackScratch.X86.wipe off words) u =
-      some ({ wipeRegs u with mem := zeroOn (E.setWidth 64) off (off + 4 * words) u.mem },
-        wipeTrace E off words) := by
-  have hsp : (wipeRegs u).gpr .esp = E := (wipeRegs_gpr (by decide)).trans h1
-  have he₁ := wipeStores16_zero E off (words / 4) off (4 * words) (Nat.le_refl _) (by omega_using [])
-    (by omega_using [hq]) (wipeRegs u) (wipeRegs_xmm0 u) hsp (by rw [wipeRegs_wr]; exact hw) (words / 4)
-    (Nat.le_refl _)
-  have he₂ := wipeStores_zero E (off + 16 * (words / 4)) (words % 4) off (4 * words) (by omega_using [])
-    (by omega_using []) (by omega_using [hq])
-    { wipeRegs u with mem := zeroOn (E.setWidth 64) off (off + 16 * (words / 4)) (wipeRegs u).mem }
-    (wipeRegs_ecx u) hsp (by rw [show ({ wipeRegs u with mem := _ } : State).wr = u.wr from rfl]; exact hw)
-    (words % 4) (Nat.le_refl _)
-  have e₀ : execBlock isa [.xop (.bin .pxor .xmm0 .xmm0), .mov .ecx (.imm 0)] u = some (wipeRegs u, []) := by
-    simp [execBlock, isa, exec, readSrc, Option.map_some, addrs, srcAddrs, wipeRegs, XOp.exec, XBinOp.eval,
-      BitVec.xor_self]
-  rw [Impl.StackScratch.X86.wipe, show (.xop (.bin .pxor .xmm0 .xmm0) :: .mov .ecx (.imm 0) ::
-      (wipeStores16 off (words / 4) ++ wipeStores (off + 16 * (words / 4)) (words % 4)) : List Instr) =
-      [.xop (.bin .pxor .xmm0 .xmm0), .mov .ecx (.imm 0)] ++
-        (wipeStores16 off (words / 4) ++ wipeStores (off + 16 * (words / 4)) (words % 4)) from rfl,
-    execBlock_append, e₀, Option.bind_some, execBlock_append, he₁, Option.bind_some, he₂]
-  simp only [Option.map_some, List.nil_append, wipeTrace, wipeRegs_mem]
-  rw [zeroOn_zeroOn _ (by omega_using []) (by omega_using []),
-    show off + 16 * (words / 4) + 4 * (words % 4) = off + 4 * words by omega_using []]
-
 /-- A byte of a released frame depends only on what it held, where the
 frame is and the unknowns. -/
 theorem lose_congr {m₁ m₂ : Mem} {x : Addr} (h : m₁ x = m₂ x) (a : Addr) (k : Nat) (U : Nat → BitVec 32) :
@@ -271,7 +139,7 @@ theorem frameBase_eq {s : State} (h : bytes ≤ (s.gpr .esp).toNat) :
 
 /-- A run of `withStackScratchWiped` from `s`: `setArgs`, the code's run from
 `narrow s`, the wipe, which zeroes the buffer, and the frame's release. -/
-theorem wiped_run {c : Prog isa}
+theorem wiped_run {c : Prog isa} {lp : Bool}
     (h : Verified target c (Sig.scratchContract abi sig nm e n pre post false 0 leak))
     (hb : 8 + 4 * slots sig + n * e.size ≤ bytes ∧ bytes < 4096 ∧ bytes % 4 = 0)
     (hnsp : NoSp c) (hd : stackUse c ≤ 0) (hw : 4 * words = n * e.size)
@@ -280,13 +148,13 @@ theorem wiped_run {c : Prog isa}
       (∀ r ∈ Sig.lists abi.ptrBits m₁ sig.params vs, ∀ a, r.Contains a 1 → m₁ a = m₂ a) →
       Curry.apply (sig.words abi.ptrBits) pre vs m₁ → Curry.apply (sig.words abi.ptrBits) pre vs m₂)
     {s : State} (hs : (sig.contract abi pre post false (0 + bytes) leak).pre s) :
-    ∃ t s₃, Exec isa c (narrow sig e n bytes false s) t s₃ ∧
-      Exec isa (withStackScratchWiped bytes (slots sig) words c) s
+    ∃ t s₃ s₄, Exec isa c (narrow sig e n bytes false s) t s₃ ∧
+      Exec isa (withStackScratchWiped bytes (slots sig) words c lp) s
         (setArgsTrace bytes (s.gpr .esp - BitVec.ofNat 32 bytes) (slots sig) ++
-          (t ++ wipeTrace (s.gpr .esp - BitVec.ofNat 32 bytes) (8 + 4 * slots sig) words))
-        (popState bytes s { wipeRegs s₃ with
-          mem := zeroOn ((s.gpr .esp - BitVec.ofNat 32 bytes).setWidth 64) (8 + 4 * slots sig)
-            (8 + 4 * slots sig + 4 * words) s₃.mem }) := by
+          (t ++ wipeTraceL (s.gpr .esp - BitVec.ofNat 32 bytes) (8 + 4 * slots sig) words lp))
+        (popState bytes s s₄) ∧
+      s₄.mem = zeroOn ((s.gpr .esp - BitVec.ofNat 32 bytes).setWidth 64) (8 + 4 * slots sig)
+        (8 + 4 * slots sig + 4 * words) s₃.mem ∧ s₄.unknowns = s₃.unknowns := by
   have hst := (pre_stackL.mp hs).1.1
   obtain ⟨t, s₃, he, ha, -⟩ := h.1 _ (narrow_pre hb.1 hpreL hs)
   obtain ⟨hesp, -, -, -⟩ := narrow_facts (nm := "") (e := e) (n := n) hb.1 hs
@@ -300,26 +168,24 @@ theorem wiped_run {c : Prog isa}
   have hmem : (⟨E.setWidth 64 + BitVec.ofNat 64 (8 + 4 * slots sig), 4 * words⟩ : Region) ∈ s₃.wr := by
     rw [hwr₃, ← hoff, hw, ← hE]
     simp [narrow, oldRegions]
-  have hblk := wipe_zero E (8 + 4 * slots sig) words
+  obtain ⟨s₄, hex₄, hm₄, hk₄, -⟩ := wipeL_zero E (8 + 4 * slots sig) words (8 + 4 * slots sig) (4 * words)
+    (Nat.le_refl _) (Nat.le_refl _)
     (by have := (s.gpr .esp).isLt; omega_using [hEn, hst, hb, hw, this]) s₃ hesp₃ hmem
-  have he' := Exec.seq he (Exec.block hblk)
-  have hnsp' : NoSp (.seq c (.block (Impl.StackScratch.X86.wipe (8 + 4 * slots sig) words)) : Prog isa) :=
+  have he' := Exec.seq he hex₄
+  have hnsp' : NoSp (.seq c (wipeL (8 + 4 * slots sig) words lp) : Prog isa) :=
     fun i hi => by
       simp only [instrs, List.mem_append] at hi
       rcases hi with hi | hi
       · exact hnsp i hi
-      · exact wipe_noSp _ _ i hi
-  have hd' : stackUse (.seq c (.block (Impl.StackScratch.X86.wipe (8 + 4 * slots sig) words)) : Prog isa) ≤ 0 := by
-    simp only [stackUse]; omega_using [hd]
-  have ha' : abiPreserved (narrow sig e n bytes false s) { wipeRegs s₃ with
-      mem := zeroOn (E.setWidth 64) (8 + 4 * slots sig) (8 + 4 * slots sig + 4 * words) s₃.mem } := by
+      · exact wipeL_noSp _ _ i hi
+  have hd' : stackUse (.seq c (wipeL (8 + 4 * slots sig) words lp) : Prog isa) ≤ 0 := by
+    simp only [stackUse, wipeL_stackUse]; omega_using [hd]
+  have ha' : abiPreserved (narrow sig e n bytes false s) s₄ := by
     refine ⟨fun q hq => ?_, ?_⟩
     · have hq' : q ≠ .ecx := by rintro rfl; simp [calleeSaved] at hq
-      show (wipeRegs s₃).gpr q = _
-      rw [wipeRegs_gpr hq']
+      rw [hk₄.gpr q hq', wipeRegs_gpr hq']
       exact ha.1 q hq
-    · show (zeroOn _ _ _ s₃.mem).readW _ 32 = _
-      rw [hesp]
+    · rw [hm₄, hesp]
       have hf := zeroOn_frame (E.setWidth 64) (lo := 8 + 4 * slots sig) (hi := 8 + 4 * slots sig + 4 * words)
         (by omega_using [hb, hw]) s₃.mem
       rw [hf.readW (r := ⟨E.setWidth 64, 4⟩) (Region.contains_self _ _) (fun r' hr' => by
@@ -329,9 +195,10 @@ theorem wiped_run {c : Prog isa}
       have h2 := ha.2
       rwa [hesp] at h2
   have hex := withStackScratch_run (stack := 0) hb hnsp' hd' hs he' ha'
-  refine ⟨t, s₃, he, ?_⟩
-  rw [← hE] at hex ⊢
-  exact hex.1
+  refine ⟨t, s₃, s₄, he, ?_, ?_, hk₄.uk⟩
+  · rw [← hE] at hex ⊢
+    exact hex.1
+  · rw [hm₄, ← hE]
 
 /-- Every argument of `sig` is of 32 bits and public: two runs that agree on
 what is public pass the same arguments, which the frame's copies of them
@@ -388,9 +255,9 @@ theorem args_of_pub {wa : Bool} {stack : Nat} (hpub : argsPub sig = true) (hl : 
 nothing and has no frame (so it writes no stack below the frame), never
 writes `esp`, and the function's code has no MMX instruction. One Boolean,
 which the call site proves by `lit_decide`. -/
-noncomputable def wipedSide (c : Prog isa) (bytes n words : Nat) : Bool :=
+noncomputable def wipedSide (c : Prog isa) (bytes n words : Nat) (lp : Bool := true) : Bool :=
   c.noCalls && Nat.beq (stackK c) 0 && c.allInstrs (fun i => !Taint.clobbers i .esp) &&
-    calleeOk (withStackScratchWiped bytes n words c)
+    calleeOk (withStackScratchWiped bytes n words c lp)
 
 /-- `scrub rb` of code that wipes its own frame (`withStackScratchWiped`,
 with a wipe of all of its buffer), whose code in the frame `c` calls
@@ -409,10 +276,10 @@ false`, which `h` states), nor call or push below the frame (`wipedSide`),
 and the copies of the arguments must be public (`argsPub`). AArch64 has no
 such form: its code that wipes its own frame still zeroes the stack again
 in its cleanup. -/
-theorem verifiedScrubbedWiped {c : Prog isa}
+theorem verifiedScrubbedWiped {c : Prog isa} {lp : Bool}
     (h : Verified target c (Sig.scratchContract abi sig nm e n pre post false 0 leak))
     (hb : 8 + 4 * slots sig + n * e.size ≤ bytes ∧ bytes < 4096 ∧ bytes % 4 = 0)
-    (hw : 4 * words = n * e.size) (hs : wipedSide c bytes (slots sig) words = true)
+    (hw : 4 * words = n * e.size) (hs : wipedSide c bytes (slots sig) words lp = true)
     (hpre : ∀ vs m₁ m₂, vs.length = (sig.words abi.ptrBits).length →
       (∀ b ∈ Sig.bufs sig.params vs, ∀ a, b.1.Contains a 1 → m₁ a = m₂ a) →
       Curry.apply (sig.words abi.ptrBits) pre vs m₁ → Curry.apply (sig.words abi.ptrBits) pre vs m₂)
@@ -428,7 +295,7 @@ theorem verifiedScrubbedWiped {c : Prog isa}
     {rb : Nat} (erb : rb = sig.retBits abi.ptrBits)
     (hl : Sig.noLists sig.params = true := by decide)
     (hleak : Sig.LeakLocal abi.ptrBits sig leak := by trivial) (hpub : argsPub sig = true := by decide) :
-    VerifiedScrubbed target (scrub rb (withStackScratchWiped bytes (slots sig) words c))
+    VerifiedScrubbed target (scrub rb (withStackScratchWiped bytes (slots sig) words c lp))
       (sig.contract abi pre post false (0 + bytes) leak) rb := by
   simp only [wipedSide, Bool.and_eq_true, Nat.beq_eq, stackK_eq] at hs
   obtain ⟨⟨⟨hn, hd0⟩, hsp⟩, hm⟩ := hs
@@ -444,7 +311,7 @@ theorem verifiedScrubbedWiped {c : Prog isa}
     fun vs m₁ m₂ hl hb _ => hpre vs m₁ m₂ hl hb
   have hA : ScrubAbi abi := ScrubAbi.plain
   have hrb : rb = 0 ∨ rb = 32 ∨ rb = 64 := by rw [erb, hA.ptrBits]; exact retBits_cases sig
-  have hv : Verified target (withStackScratchWiped bytes (slots sig) words c)
+  have hv : Verified target (withStackScratchWiped bytes (slots sig) words c lp)
       (sig.contract abi pre post false (0 + bytes) leak) :=
     Verified.stackScratchWiped h hb hsp hd (by omega_using [hw]) hpre hpost hpostOut hsat hl hleak
   refine ⟨⟨fun s hs => ?_, fun s₁ s₂ t₁ t₂ u₁ u₂ p₁ p₂ hp e₁ e₂ => ?_, hv.2.2⟩, ?_, fun ty _ h => by cases ty <;> cases h⟩
@@ -460,8 +327,8 @@ theorem verifiedScrubbedWiped {c : Prog isa}
   · intro s₁ s₂ t₁ t₂ u₁ u₂ p₁ p₂ hp ho hu e₁ e₂
     -- Each run keeps what the calling convention preserves.
     have keep : ∀ {s u : State} {t : List Leak}, (sig.contract abi pre post false (0 + bytes) leak).pre s →
-        Exec isa (scrub rb (withStackScratchWiped bytes (slots sig) words c)) s t u →
-        ∃ w, Exec isa (withStackScratchWiped bytes (slots sig) words c) s t w ∧ Ends rb s u ∧
+        Exec isa (scrub rb (withStackScratchWiped bytes (slots sig) words c lp)) s t u →
+        ∃ w, Exec isa (withStackScratchWiped bytes (slots sig) words c lp) s t w ∧ Ends rb s u ∧
           u.mem = w.mem := by
       intro s u t hs h
       obtain ⟨w, a, b⟩ := exec_scrub hrb h
@@ -474,8 +341,8 @@ theorem verifiedScrubbedWiped {c : Prog isa}
       exact ⟨w, a, Ends.of_tail ok hrd hwr habi.1 (Exec.keep a (noMmx_instrs hm)), ok.mem⟩
     obtain ⟨w₁, a₁, k₁, m₁⟩ := keep p₁ e₁
     obtain ⟨w₂, a₂, k₂, m₂⟩ := keep p₂ e₂
-    obtain ⟨r₁, s₃₁, x₁, y₁⟩ := wiped_run h hb hnsp hd hw hpreL p₁
-    obtain ⟨r₂, s₃₂, x₂, y₂⟩ := wiped_run h hb hnsp hd hw hpreL p₂
+    obtain ⟨r₁, s₃₁, s₄₁, x₁, y₁, z₁, v₁⟩ := wiped_run h hb hnsp hd hw hpreL p₁
+    obtain ⟨r₂, s₃₂, s₄₂, x₂, y₂, z₂, v₂⟩ := wiped_run h hb hnsp hd hw hpreL p₂
     obtain ⟨-, rfl⟩ := Exec.det a₁ y₁
     obtain ⟨-, rfl⟩ := Exec.det a₂ y₂
     have osp : s₁.gpr .esp = s₂.gpr .esp := contract_pub_sp hA hp
@@ -494,10 +361,11 @@ theorem verifiedScrubbedWiped {c : Prog isa}
           (narrow_pub hb.1 p₁ p₂ hp hleak.toL) x₁ x₂]) hN).2
     refine Ends.outside ho k₁ k₂ fun x hx => ?_
     rw [m₁, m₂]
-    have su : ∀ s : State, (wipeRegs s).unknowns = s.unknowns := fun _ => rfl
+    rw [osp] at z₁
     simp only [popState, osp]
-    rw [su, su, hU]
+    rw [v₁, v₂, hU]
     refine lose_congr ?_ _ _ _
+    rw [z₁, z₂]
     -- The frame before its release: the buffer zeroed, the rest as `narrow` left it.
     have hst := (pre_stackL.mp p₁).1.1
     have hEn : (s₂.gpr .esp - BitVec.ofNat 32 bytes).toNat = (s₂.gpr .esp).toNat - bytes :=
