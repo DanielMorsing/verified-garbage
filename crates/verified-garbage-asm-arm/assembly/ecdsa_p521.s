@@ -1603,11 +1603,11 @@ vg_ecdsa_p521_verify:
 	str r4, [r12, #3228]
 	mov r10, lr
 	mov r0, r12
-	bl {vg_p521_check_range_k}
+	bl {vg_ec576_check_range_k}
 	mov lr, r10
 	mov r10, lr
 	mov r0, r12
-	bl {vg_p521_check_range_pt}
+	bl {vg_ec576_check_range_pt}
 	mov lr, r10
 	mov r10, lr
 	mov r0, r12
@@ -4559,11 +4559,11 @@ vg_ecdsa_p521_verify_umaal:
 	str r4, [r12, #3228]
 	mov r10, lr
 	mov r0, r12
-	bl {vg_p521_check_range_k}
+	bl {vg_ec576_check_range_k}
 	mov lr, r10
 	mov r10, lr
 	mov r0, r12
-	bl {vg_p521_check_range_pt}
+	bl {vg_ec576_check_range_pt}
 	mov lr, r10
 	mov r10, lr
 	mov r0, r12
