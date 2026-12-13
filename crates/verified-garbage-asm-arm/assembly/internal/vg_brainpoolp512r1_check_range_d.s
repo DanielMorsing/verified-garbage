@@ -276,3 +276,4 @@ vg_brainpoolp512r1_check_range_d:
 	and r4, r4, r5
 	str r4, [r12, #2880]
 	bx lr
+	.p2align 6

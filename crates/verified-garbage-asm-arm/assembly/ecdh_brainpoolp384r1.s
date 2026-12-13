@@ -1293,6 +1293,7 @@ vg_ecdh_brainpoolp384r1:
 	mov r12, #0
 	cmp r2, r2
 	bx lr
+	.p2align 6
 
 vg_ecdh_brainpoolp384r1_umaal:
 	mov r12, r3
@@ -2583,3 +2584,4 @@ vg_ecdh_brainpoolp384r1_umaal:
 	mov r12, #0
 	cmp r2, r2
 	bx lr
+	.p2align 6

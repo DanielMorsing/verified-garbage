@@ -1559,6 +1559,7 @@ vg_ecdsa_p192_verify:
 	mov r12, #0
 	cmp r2, r2
 	bx lr
+	.p2align 6
 
 vg_ecdsa_p192_verify_umaal:
 	sub sp, sp, #96
@@ -3115,6 +3116,7 @@ vg_ecdsa_p192_verify_umaal:
 	mov r12, #0
 	cmp r2, r2
 	bx lr
+	.p2align 6
 
 vg_ecdsa_p192_sign:
 	push {r12, lr}
@@ -3157,6 +3159,7 @@ vg_ecdsa_p192_sign:
 	mov r12, #0
 	cmp r2, r2
 	bx lr
+	.p2align 6
 
 vg_ecdsa_p192_sign_umaal:
 	push {r12, lr}
@@ -3199,3 +3202,4 @@ vg_ecdsa_p192_sign_umaal:
 	mov r12, #0
 	cmp r2, r2
 	bx lr
+	.p2align 6

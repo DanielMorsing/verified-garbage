@@ -308,3 +308,4 @@ vg_p521_check_range_pt:
 	and r4, r4, r5
 	str r4, [r12, #3232]
 	bx lr
+	.p2align 6

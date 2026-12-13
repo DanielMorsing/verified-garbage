@@ -1331,3 +1331,4 @@ vg_p192_mul_g:
 	ldr r11, [r12, #1172]
 	ldr lr, [r12, #1176]
 	bx lr
+	.p2align 6

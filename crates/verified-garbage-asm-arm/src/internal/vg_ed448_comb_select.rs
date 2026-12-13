@@ -526,7 +526,8 @@ bne 20b
 ldr r9, [r0, #3584]
 ldr lr, [r0, #3588]
 movw r6, #65535
-bx lr",
+bx lr
+.p2align 6",
         VG_ED448_COMB = sym crate::consts::VG_ED448_COMB,
     )
 }

@@ -217,6 +217,7 @@ and r5, r5, r9
 ldr r4, [r12, #2176]
 and r4, r4, r5
 str r4, [r12, #2176]
-bx lr",
+bx lr
+.p2align 6",
     )
 }

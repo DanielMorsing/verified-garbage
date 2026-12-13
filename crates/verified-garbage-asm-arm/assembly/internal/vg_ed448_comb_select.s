@@ -521,3 +521,4 @@ vg_ed448_comb_select:
 	ldr lr, [r0, #3588]
 	movw r6, #65535
 	bx lr
+	.p2align 6

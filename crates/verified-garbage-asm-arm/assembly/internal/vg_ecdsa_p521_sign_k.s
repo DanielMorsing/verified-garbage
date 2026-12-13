@@ -1077,3 +1077,4 @@ vg_ecdsa_p521_sign_k:
 	ldr r11, [r12, #28]
 	ldr lr, [r12, #32]
 	bx lr
+	.p2align 6

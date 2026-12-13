@@ -338,3 +338,4 @@ vg_dsa_shape_256_20:
 	eor r2, r2, r7
 	str r2, [r12, #112]
 	bx lr
+	.p2align 6

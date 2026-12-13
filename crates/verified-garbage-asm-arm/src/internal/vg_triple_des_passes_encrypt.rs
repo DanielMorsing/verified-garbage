@@ -31,7 +31,8 @@ mov r0, #8
 str r0, [r3, #300]
 bl {vg_triple_des_rounds_encrypt}
 ldr lr, [r3, #24]
-bx lr",
+bx lr
+.p2align 6",
         vg_triple_des_rounds_encrypt = sym crate::triple_des::vg_triple_des_rounds_encrypt::vg_triple_des_rounds_encrypt,
         vg_triple_des_rounds_decrypt = sym crate::triple_des::vg_triple_des_rounds_decrypt::vg_triple_des_rounds_decrypt,
     )

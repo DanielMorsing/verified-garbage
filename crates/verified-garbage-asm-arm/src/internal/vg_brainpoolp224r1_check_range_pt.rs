@@ -153,6 +153,7 @@ and r5, r5, r9
 ldr r4, [r12, #1472]
 and r4, r4, r5
 str r4, [r12, #1472]
-bx lr",
+bx lr
+.p2align 6",
     )
 }

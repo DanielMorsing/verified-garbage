@@ -26,3 +26,4 @@ vg_triple_des_passes_decrypt:
 	bl {vg_triple_des_rounds_decrypt}
 	ldr lr, [r3, #24]
 	bx lr
+	.p2align 6

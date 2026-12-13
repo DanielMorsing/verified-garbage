@@ -148,3 +148,4 @@ vg_brainpoolp256r1_check_range_pt:
 	and r4, r4, r5
 	str r4, [r12, #1472]
 	bx lr
+	.p2align 6

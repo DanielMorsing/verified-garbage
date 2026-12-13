@@ -1724,3 +1724,4 @@ vg_p521_mul_g:
 	ldr r11, [r12, #2260]
 	ldr lr, [r12, #2264]
 	bx lr
+	.p2align 6

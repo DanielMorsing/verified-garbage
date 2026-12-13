@@ -180,3 +180,4 @@ vg_brainpoolp320r1_check_range_k:
 	and r4, r4, r5
 	str r4, [r12, #1824]
 	bx lr
+	.p2align 6

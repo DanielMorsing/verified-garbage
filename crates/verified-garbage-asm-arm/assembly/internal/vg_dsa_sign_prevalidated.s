@@ -3537,3 +3537,4 @@ vg_dsa_sign_prevalidated:
 	ldr r11, [r12, #156]
 	ldr lr, [r12, #160]
 	bx lr
+	.p2align 6

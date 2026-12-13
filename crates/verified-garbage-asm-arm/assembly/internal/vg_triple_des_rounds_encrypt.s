@@ -1600,3 +1600,4 @@ vg_triple_des_rounds_encrypt:
 	str r0, [r3, #284]
 	ldr lr, [r3, #28]
 	bx lr
+	.p2align 6

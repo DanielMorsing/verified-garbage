@@ -193,7 +193,8 @@ ldr r9, [r12, #148]
 ldr r10, [r12, #152]
 ldr r11, [r12, #156]
 ldr lr, [r12, #160]
-bx lr",
+bx lr
+.p2align 6",
         vg_dsa_shape_256_20 = sym crate::dsa::vg_dsa_shape_256_20::vg_dsa_shape_256_20,
         vg_dsa_parameters_256_20 = sym crate::dsa::vg_dsa_parameters_256_20::vg_dsa_parameters_256_20,
         vg_dsa_shape_384_32 = sym crate::dsa::vg_dsa_shape_384_32::vg_dsa_shape_384_32,

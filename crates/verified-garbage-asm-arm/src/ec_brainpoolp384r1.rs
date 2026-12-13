@@ -578,7 +578,8 @@ mov r2, #0
 mov r3, #0
 mov r12, #0
 cmp r2, r2
-bx lr",
+bx lr
+.p2align 6",
         vg_brainpoolp384r1_mul_g = sym super::ec_brainpoolp384r1::vg_brainpoolp384r1_mul_g::vg_brainpoolp384r1_mul_g,
         vg_brainpoolp384r1_mul_mod_p = sym super::ec_brainpoolp384r1::vg_brainpoolp384r1_mul_mod_p::vg_brainpoolp384r1_mul_mod_p,
         vg_brainpoolp384r1_check_range_d = sym super::ec_brainpoolp384r1::vg_brainpoolp384r1_check_range_d::vg_brainpoolp384r1_check_range_d,
@@ -1167,7 +1168,8 @@ mov r2, #0
 mov r3, #0
 mov r12, #0
 cmp r2, r2
-bx lr",
+bx lr
+.p2align 6",
         vg_brainpoolp384r1_mul_g_umaal = sym super::ec_brainpoolp384r1::vg_brainpoolp384r1_mul_g_umaal::vg_brainpoolp384r1_mul_g_umaal,
         vg_brainpoolp384r1_mul_mod_p_umaal = sym super::ec_brainpoolp384r1::vg_brainpoolp384r1_mul_mod_p_umaal::vg_brainpoolp384r1_mul_mod_p_umaal,
         vg_brainpoolp384r1_check_range_d = sym super::ec_brainpoolp384r1::vg_brainpoolp384r1_check_range_d::vg_brainpoolp384r1_check_range_d,

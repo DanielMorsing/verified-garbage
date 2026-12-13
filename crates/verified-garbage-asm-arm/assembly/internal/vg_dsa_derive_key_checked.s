@@ -809,3 +809,4 @@ vg_dsa_derive_key_checked:
 	ldr r11, [r12, #156]
 	ldr lr, [r12, #160]
 	bx lr
+	.p2align 6
