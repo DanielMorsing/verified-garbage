@@ -158,102 +158,10 @@ bne 20b
 mov r4, #0
 sub r4, r4, #1
 str r4, [r12, #1824]
-mov r11, #40
-21:
-sub r11, r11, #1
-add r4, r12, r11
-ldrb r4, [r4, #1304]
-add r5, r12, r11, lsl #3
-add r5, r5, #4096
-and r7, r4, #1
-strb r7, [r5, #0]
-lsr r7, r4, #1
-and r7, r7, #1
-strb r7, [r5, #1]
-lsr r7, r4, #2
-and r7, r7, #1
-strb r7, [r5, #2]
-lsr r7, r4, #3
-and r7, r7, #1
-strb r7, [r5, #3]
-lsr r7, r4, #4
-and r7, r7, #1
-strb r7, [r5, #4]
-lsr r7, r4, #5
-and r7, r7, #1
-strb r7, [r5, #5]
-lsr r7, r4, #6
-and r7, r7, #1
-strb r7, [r5, #6]
-lsr r7, r4, #7
-and r7, r7, #1
-strb r7, [r5, #7]
-cmp r11, #0
-bne 21b
-mov r11, #40
-22:
-sub r11, r11, #1
-add r4, r12, r11
-ldrb r4, [r4, #544]
-add r5, r12, r11, lsl #3
-add r5, r5, #4096
-and r7, r4, #1
-strb r7, [r5, #320]
-lsr r7, r4, #1
-and r7, r7, #1
-strb r7, [r5, #321]
-lsr r7, r4, #2
-and r7, r7, #1
-strb r7, [r5, #322]
-lsr r7, r4, #3
-and r7, r7, #1
-strb r7, [r5, #323]
-lsr r7, r4, #4
-and r7, r7, #1
-strb r7, [r5, #324]
-lsr r7, r4, #5
-and r7, r7, #1
-strb r7, [r5, #325]
-lsr r7, r4, #6
-and r7, r7, #1
-strb r7, [r5, #326]
-lsr r7, r4, #7
-and r7, r7, #1
-strb r7, [r5, #327]
-cmp r11, #0
-bne 22b
-mov r11, #40
-23:
-sub r11, r11, #1
-add r4, r12, r11
-ldrb r4, [r4, #584]
-add r5, r12, r11, lsl #3
-add r5, r5, #4096
-and r7, r4, #1
-strb r7, [r5, #640]
-lsr r7, r4, #1
-and r7, r7, #1
-strb r7, [r5, #641]
-lsr r7, r4, #2
-and r7, r7, #1
-strb r7, [r5, #642]
-lsr r7, r4, #3
-and r7, r7, #1
-strb r7, [r5, #643]
-lsr r7, r4, #4
-and r7, r7, #1
-strb r7, [r5, #644]
-lsr r7, r4, #5
-and r7, r7, #1
-strb r7, [r5, #645]
-lsr r7, r4, #6
-and r7, r7, #1
-strb r7, [r5, #646]
-lsr r7, r4, #7
-and r7, r7, #1
-strb r7, [r5, #647]
-cmp r11, #0
-bne 23b
+mov r6, lr
+mov r8, r12
+bl {vg_brainpoolp320r1_bit_tables}
+mov lr, r6
 movw r4, #21241
 movt r4, #29755
 str r4, [r12, #1624]
@@ -673,7 +581,7 @@ str r4, [r12, #1256]
 ldr r4, [r12, #300]
 str r4, [r12, #1260]
 mov r11, #320
-24:
+21:
 sub r11, r11, #1
 mov r10, lr
 mov r0, r12
@@ -755,7 +663,7 @@ and r5, r5, r10
 eor r4, r4, r5
 str r4, [r12, #1260]
 cmp r11, #0
-bne 24b
+bne 21b
 mov r10, lr
 mov r0, r12
 movw r1, #1424
@@ -860,6 +768,7 @@ mov r12, #0
 cmp r2, r2
 bx lr
 .p2align 6",
+        vg_brainpoolp320r1_bit_tables = sym super::ec_brainpoolp320r1::vg_brainpoolp320r1_bit_tables::vg_brainpoolp320r1_bit_tables,
         vg_brainpoolp320r1_check_lt_p_x = sym super::ec_brainpoolp320r1_compressed::vg_brainpoolp320r1_check_lt_p_x::vg_brainpoolp320r1_check_lt_p_x,
         vg_brainpoolp320r1_check_lt_p_y = sym super::ec_brainpoolp320r1_compressed::vg_brainpoolp320r1_check_lt_p_y::vg_brainpoolp320r1_check_lt_p_y,
         vg_brainpoolp320r1_mul_mod_p = sym super::ec_brainpoolp320r1::vg_brainpoolp320r1_mul_mod_p::vg_brainpoolp320r1_mul_mod_p,
@@ -1032,102 +941,10 @@ bne 20b
 mov r4, #0
 sub r4, r4, #1
 str r4, [r12, #1824]
-mov r11, #40
-21:
-sub r11, r11, #1
-add r4, r12, r11
-ldrb r4, [r4, #1304]
-add r5, r12, r11, lsl #3
-add r5, r5, #4096
-and r7, r4, #1
-strb r7, [r5, #0]
-lsr r7, r4, #1
-and r7, r7, #1
-strb r7, [r5, #1]
-lsr r7, r4, #2
-and r7, r7, #1
-strb r7, [r5, #2]
-lsr r7, r4, #3
-and r7, r7, #1
-strb r7, [r5, #3]
-lsr r7, r4, #4
-and r7, r7, #1
-strb r7, [r5, #4]
-lsr r7, r4, #5
-and r7, r7, #1
-strb r7, [r5, #5]
-lsr r7, r4, #6
-and r7, r7, #1
-strb r7, [r5, #6]
-lsr r7, r4, #7
-and r7, r7, #1
-strb r7, [r5, #7]
-cmp r11, #0
-bne 21b
-mov r11, #40
-22:
-sub r11, r11, #1
-add r4, r12, r11
-ldrb r4, [r4, #544]
-add r5, r12, r11, lsl #3
-add r5, r5, #4096
-and r7, r4, #1
-strb r7, [r5, #320]
-lsr r7, r4, #1
-and r7, r7, #1
-strb r7, [r5, #321]
-lsr r7, r4, #2
-and r7, r7, #1
-strb r7, [r5, #322]
-lsr r7, r4, #3
-and r7, r7, #1
-strb r7, [r5, #323]
-lsr r7, r4, #4
-and r7, r7, #1
-strb r7, [r5, #324]
-lsr r7, r4, #5
-and r7, r7, #1
-strb r7, [r5, #325]
-lsr r7, r4, #6
-and r7, r7, #1
-strb r7, [r5, #326]
-lsr r7, r4, #7
-and r7, r7, #1
-strb r7, [r5, #327]
-cmp r11, #0
-bne 22b
-mov r11, #40
-23:
-sub r11, r11, #1
-add r4, r12, r11
-ldrb r4, [r4, #584]
-add r5, r12, r11, lsl #3
-add r5, r5, #4096
-and r7, r4, #1
-strb r7, [r5, #640]
-lsr r7, r4, #1
-and r7, r7, #1
-strb r7, [r5, #641]
-lsr r7, r4, #2
-and r7, r7, #1
-strb r7, [r5, #642]
-lsr r7, r4, #3
-and r7, r7, #1
-strb r7, [r5, #643]
-lsr r7, r4, #4
-and r7, r7, #1
-strb r7, [r5, #644]
-lsr r7, r4, #5
-and r7, r7, #1
-strb r7, [r5, #645]
-lsr r7, r4, #6
-and r7, r7, #1
-strb r7, [r5, #646]
-lsr r7, r4, #7
-and r7, r7, #1
-strb r7, [r5, #647]
-cmp r11, #0
-bne 23b
+mov r6, lr
+mov r8, r12
+bl {vg_brainpoolp320r1_bit_tables}
+mov lr, r6
 movw r4, #21241
 movt r4, #29755
 str r4, [r12, #1624]
@@ -1547,7 +1364,7 @@ str r4, [r12, #1256]
 ldr r4, [r12, #300]
 str r4, [r12, #1260]
 mov r11, #320
-24:
+21:
 sub r11, r11, #1
 mov r10, lr
 mov r0, r12
@@ -1629,7 +1446,7 @@ and r5, r5, r10
 eor r4, r4, r5
 str r4, [r12, #1260]
 cmp r11, #0
-bne 24b
+bne 21b
 mov r10, lr
 mov r0, r12
 movw r1, #1424
@@ -1734,6 +1551,7 @@ mov r12, #0
 cmp r2, r2
 bx lr
 .p2align 6",
+        vg_brainpoolp320r1_bit_tables = sym super::ec_brainpoolp320r1::vg_brainpoolp320r1_bit_tables::vg_brainpoolp320r1_bit_tables,
         vg_brainpoolp320r1_check_lt_p_x = sym super::ec_brainpoolp320r1_compressed::vg_brainpoolp320r1_check_lt_p_x::vg_brainpoolp320r1_check_lt_p_x,
         vg_brainpoolp320r1_check_lt_p_y = sym super::ec_brainpoolp320r1_compressed::vg_brainpoolp320r1_check_lt_p_y::vg_brainpoolp320r1_check_lt_p_y,
         vg_brainpoolp320r1_mul_mod_p_umaal = sym super::ec_brainpoolp320r1::vg_brainpoolp320r1_mul_mod_p_umaal::vg_brainpoolp320r1_mul_mod_p_umaal,
