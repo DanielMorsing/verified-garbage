@@ -180,6 +180,8 @@ structure ABI (s : State) : Prop where
   scratchBound : (arg s 14).toNat + (caller s).size ≤ 2 ^ 32
   belowScratch : (⟨(s.gpr .esp).setWidth 64 - 52#64, 52⟩ : Region).Disjoint
     ⟨(caller s).base, (caller s).size⟩
+  belowOuts : ∀ r ∈ [(caller s).buffer 0, (caller s).buffer 2, (caller s).buffer 4],
+    (⟨(s.gpr .esp).setWidth 64 - 52#64, 52⟩ : Region).Disjoint r
   argsApart : ∀ r ∈ (caller s).writes, (⟨argAddr s 0, 64⟩ : Region).Disjoint r
   retApart : ∀ r ∈ (caller s).writes, (⟨(s.gpr .esp).setWidth 64, 4⟩ : Region).Disjoint r
   inApart : ∀ r ∈ s.rd, ∀ w ∈ (caller s).writes, r.Disjoint w
@@ -257,6 +259,20 @@ theorem ABI.room {s : State} (a : ABI s) :
     rw [VG.X86.Taint.sub_setWidth a.stackLow]
   rw [e]
   exact a.belowScratch.symm
+
+/-- The 4 bytes below `esp`, where the carry chain's calls store their return address, apart
+from what the body writes. -/
+theorem ABI.room4 {s : State} (a : ABI s) :
+    ∀ r ∈ (caller s).writes, Region.Disjoint ⟨(s.gpr .esp).setWidth 64 - BitVec.ofNat 64 4, 4⟩ r := by
+  have sub : Region.Sub ⟨(s.gpr .esp).setWidth 64 - BitVec.ofNat 64 4, 4⟩
+      ⟨(s.gpr .esp).setWidth 64 - 52#64, 52⟩ := VG.Offset.sub_below _ (by decide) (by decide)
+  intro r hr
+  simp only [CallGeometry.writes, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl | rfl
+  · exact a.belowScratch.sub_left sub
+  · exact (a.belowOuts _ (by simp)).sub_left sub
+  · exact (a.belowOuts _ (by simp)).sub_left sub
+  · exact (a.belowOuts _ (by simp)).sub_left sub
 
 /-- The return address lies above the stack the general inverse's call uses. -/
 theorem ABI.retAbove {s : State} (a : ABI s) :
@@ -889,8 +905,8 @@ theorem dispatch_relCT {args : Nat → BitVec 32} {base : Addr} {size len P Q P'
       rw [hs.2.2] at yes
       exact of_decide_eq_true (Option.some.inj yes)
     refine ⟨(VG.Proof.Rsa.X86.InvBatchRt.Time.relBody (fits hs.1 good) _ _ _ _ _ _
-      ⟨⟨hs.1.ws, by decide, ⟨hs.2.1.argsOk, hs.2.1.stack, hs.2.1.arguments⟩⟩,
-        ⟨ht.1.ws, by decide, ⟨ht.2.1.argsOk, ht.2.1.stack, ht.2.1.arguments⟩⟩⟩ es et).1, trivial⟩
+      ⟨⟨hs.1.ws, by decide, ⟨hs.2.1.argsOk.1, hs.2.1.stack, hs.2.1.arguments⟩⟩,
+        ⟨ht.1.ws, by decide, ⟨ht.2.1.argsOk.1, ht.2.1.stack, ht.2.1.arguments⟩⟩⟩ es et).1, trivial⟩
   · exact (fallback_relCT (args := args) (base := base) (size := size) (len := len) (sp := sp)).mono
       (fun _ _ h => ⟨⟨h.1.1.1, h.1.1.2.1⟩, h.1.2.1, h.1.2.2.1⟩) (fun _ _ h => h)
 
@@ -1088,16 +1104,17 @@ open VG.Proof.Bignum.X86.PublicRt (Both relCT_narrow)
 
 /-- The return address and the arguments lie apart from every writable region. -/
 def ArgsOk (s : State) : Prop :=
-  (s.gpr .esp).toNat + 68 ≤ 2 ^ 32 ∧ ∀ r ∈ s.wr, Region.Disjoint ⟨(s.gpr .esp).setWidth 64, 68⟩ r
+  ((s.gpr .esp).toNat + 68 ≤ 2 ^ 32 ∧ ∀ r ∈ s.wr, Region.Disjoint ⟨(s.gpr .esp).setWidth 64, 68⟩ r) ∧
+    4 ≤ (s.gpr .esp).toNat ∧ ∀ r ∈ s.wr, Region.Disjoint ⟨(s.gpr .esp).setWidth 64 - BitVec.ofNat 64 4, 4⟩ r
 
 theorem τV_wf {s : State} (A : ArgsOk s) : VG.X86.Taint.Wf τV s :=
-  VG.X86.Taint.Wf.entry rfl rfl ⟨fun h => absurd rfl h, fun _ h => (List.not_mem_nil h).elim,
-    fun _ h => (List.not_mem_nil h).elim, fun _ => A, fun _ h => (List.not_mem_nil h).elim⟩
+  VG.X86.Taint.Wf.entryRoom rfl ⟨fun h => absurd rfl h, fun _ h => (List.not_mem_nil h).elim,
+    fun _ h => (List.not_mem_nil h).elim, fun _ => A.1, fun _ h => (List.not_mem_nil h).elim⟩ fun _ => A.2
 
 theorem agreeV {g : CallGeometry} {s₁ s₂ : State} (h₁ : Inputs g s₁) (h₂ : Inputs g s₂)
     (A₁ : ArgsOk s₁) (A₂ : ArgsOk s₂) (sp : s₁.gpr .esp = s₂.gpr .esp) : VG.X86.Taint.Agree τV s₁ s₂ := by
-  have f₁ := A₁.1
-  have f₂ := A₂.1
+  have f₁ := A₁.1.1
+  have f₂ := A₂.1.1
   refine ⟨⟨fun r hr => ?_, fun h => nomatch h⟩, fun h => absurd rfl h, τV_wf A₁, τV_wf A₂,
     VG.X86.Taint.slotsOk_empty, VG.X86.Taint.slotsAgree_empty, fun _ => sp, fun k h4 hk => ?_⟩
   · simp only [τV, RegSet.mem_ofList, List.mem_cons, List.not_mem_nil, or_false] at hr
@@ -1120,7 +1137,8 @@ theorem Run.agree {g : CallGeometry} {sp : BitVec 32} {t₁ t₂ : State} (h₁ 
   agreeV h₁.1 h₂.1 h₁.2.1 h₂.2.1 (h₁.2.2.trans h₂.2.2.symm)
 
 theorem ArgsOk.keep {s t : State} (A : ArgsOk s) {rs : List Reg} (K : Keeps rs s t) (spn : .esp ∉ rs) : ArgsOk t :=
-  ⟨by rw [K.1 _ spn]; exact A.1, by rw [K.2.2, K.1 _ spn]; exact A.2⟩
+  ⟨⟨by rw [K.1 _ spn]; exact A.1.1, by rw [K.2.2, K.1 _ spn]; exact A.1.2⟩,
+    by rw [K.1 _ spn]; exact A.2.1, by rw [K.2.2, K.1 _ spn]; exact A.2.2⟩
 
 theorem Run.frame {g : CallGeometry} {sp : BitVec 32} {u t : State} (h : Run g sp u) {rs : List Reg}
     (K : Keeps rs u t) (di : .edi ∉ rs) (spn : .esp ∉ rs) (O : Outside g.base 0 g.size u.mem t.mem) : Run g sp t :=
@@ -1292,9 +1310,11 @@ theorem firstDiv_relCT {g : CallGeometry} {sp : BitVec 32} (ck : CvCk) :
 theorem checksA_relCT {g : CallGeometry} {sp : BitVec 32} (ck : CvCk) :
     RelCT isa (Both₃ g (S2 g sp)) (VG.Impl.Rsa.X86.Keys.seqs checksPrefix) (Both₃ g (S3 g sp)) :=
   taintLift ck.checksA (fun _ _ h => h.1) fun x t ⟨r, hc, hg⟩ =>
-    WP.mono (checksA_ok hc) fun t' ⟨hi, k, R⟩ =>
-      ⟨r.frame R (by decide) (by decide) (keep_outside hc.ws.ws k (by decide) (by decide)), hi, by
-        obtain e : slot t'.mem g.base sG = slot t.mem g.base sG := k.slot (e := sG) (by decide) (by decide)
+    WP.mono (checksA_ok hc (inputsGate r.1 x.mem).room) fun t' ⟨hi, k, R⟩ =>
+      ⟨r.frameBelow R (by decide) (by decide) (VG.Proof.RsaKeyGen.X86.KeyRuntime.OutsS.toFrame
+        (fun _ _ o => scratchFrame r.1 (keep_outside hc.ws.ws o (by decide) (by decide))) k), hi, by
+        obtain e : slot t'.mem g.base sG = slot t.mem g.base sG :=
+          outsS_slot k (inputsGate r.1 x.mem).room (e := sG) (by decide) hc.ws.ws.hdr_le (by decide)
         rw [e]; exact hg⟩
 
 theorem inverse_relCT [VG.Proof.Rsa.X86.BatchLaw] {g : CallGeometry} {sp : BitVec 32} :
@@ -1448,10 +1468,16 @@ theorem branch_relCT {g : CallGeometry} {sp : BitVec 32} (ck : CvCk) :
         (fun t₁ t₂ ⟨⟨_, _, _, ⟨g₁, _⟩, ⟨g₂, _⟩⟩, _⟩ => ⟨g₁.1, g₂.1⟩) fun _ _ h => h) ?_).mono (fun _ _ h => h)
       fun _ _ h => h.2
     rintro t₁ t₂ ⟨⟨x₁, x₂, _, ⟨⟨r₁, d₁, _⟩, _⟩, ⟨⟨r₂, d₂, _⟩, _⟩⟩, _⟩
-    exact ⟨WP.mono (divRems_ok d₁) fun t' ⟨_, k, K⟩ =>
-        r₁.frame K (by decide) (by decide) (keep_outside d₁.ws.ws k (by decide) (by decide)),
-      WP.mono (divRems_ok d₂) fun t' ⟨_, k, K⟩ =>
-        r₂.frame K (by decide) (by decide) (keep_outside d₂.ws.ws k (by decide) (by decide))⟩
+    obtain room₁ := (inputsGate r₁.1 x₁.mem).room
+    obtain room₂ := (inputsGate r₂.1 x₂.mem).room
+    exact ⟨WP.mono (divRems_ok d₁ room₁.rtTop) fun t' ⟨_, k, K⟩ =>
+        r₁.frameBelow K (by decide) (by decide) (VG.Proof.RsaKeyGen.X86.KeyRuntime.OutsS.toFrame
+          (fun _ _ o => scratchFrame r₁.1 (keep_outside d₁.ws.ws o (by decide) (by decide)))
+          (VG.Proof.RsaKeyGen.X86.KeyRuntime.OutsS.of_keepR k (k := 0) (by simp) (by decide) room₁.1)),
+      WP.mono (divRems_ok d₂ room₂.rtTop) fun t' ⟨_, k, K⟩ =>
+        r₂.frameBelow K (by decide) (by decide) (VG.Proof.RsaKeyGen.X86.KeyRuntime.OutsS.toFrame
+          (fun _ _ o => scratchFrame r₂.1 (keep_outside d₂.ws.ws o (by decide) (by decide)))
+          (VG.Proof.RsaKeyGen.X86.KeyRuntime.OutsS.of_keepR k (k := 0) (by simp) (by decide) room₂.1))⟩
 
 /-- Two runs of `sized` with the same `n` leak the same trace. -/
 theorem sized_relCT [VG.Proof.Rsa.X86.BatchLaw] (g : CallGeometry) (len : Lengths g) (sp : BitVec 32) :
@@ -1488,7 +1514,8 @@ theorem sized_relCT [VG.Proof.Rsa.X86.BatchLaw] (g : CallGeometry) (len : Length
 from what the body writes. -/
 def SizedAt (g : CallGeometry) (sp : BitVec 32) (s : State) : Prop :=
   Inputs g s ∧ s.gpr .esp = sp ∧ sp.toNat + 68 ≤ 2 ^ 32 ∧
-    ∀ r ∈ g.writes, Region.Disjoint ⟨sp.setWidth 64, 68⟩ r
+    (∀ r ∈ g.writes, Region.Disjoint ⟨sp.setWidth 64, 68⟩ r) ∧
+    4 ≤ sp.toNat ∧ ∀ r ∈ g.writes, Region.Disjoint ⟨sp.setWidth 64 - BitVec.ofNat 64 4, 4⟩ r
 
 theorem narrow_inputs {g : CallGeometry} {s : State} (h : Inputs g s) :
     Inputs g (s.withRegions (s.rd ++ s.wr) g.writes) := by
@@ -1507,10 +1534,12 @@ theorem narrow_inputs {g : CallGeometry} {s : State} (h : Inputs g s) :
 
 theorem narrow_run {g : CallGeometry} {sp : BitVec 32} {s : State} (S : SizedAt g sp s) :
     Run g sp (s.withRegions (s.rd ++ s.wr) g.writes) := by
-  obtain ⟨h, esp, fit, apart⟩ := S
-  refine ⟨narrow_inputs h, ⟨?_, fun r hr => ?_⟩, esp⟩
+  obtain ⟨h, esp, fit, apart, low4, room4⟩ := S
+  refine ⟨narrow_inputs h, ⟨⟨?_, fun r hr => ?_⟩, ?_, fun r hr => ?_⟩, esp⟩
   · show (s.gpr .esp).toNat + 68 ≤ _; rw [esp]; exact fit
   · show Region.Disjoint ⟨(s.gpr .esp).setWidth 64, 68⟩ r; rw [esp]; exact apart r hr
+  · show 4 ≤ (s.gpr .esp).toNat; rw [esp]; exact low4
+  · show Region.Disjoint ⟨(s.gpr .esp).setWidth 64 - BitVec.ofNat 64 4, 4⟩ r; rw [esp]; exact room4 r hr
 
 theorem sizedNarrow_relCT [VG.Proof.Rsa.X86.BatchLaw] (g : CallGeometry) (len : Lengths g) (sp : BitVec 32) :
     RelCT isa (fun s₁ s₂ => Both (SizedAt g sp) s₁ s₂ ∧ inputBytes g s₁.mem 0 = inputBytes g s₂.mem 0)
@@ -1553,7 +1582,8 @@ open VG.Impl.Rsa.X86.CrtValuesRt (body sized)
 open VG.Proof.Rsa.X86.CrtValuesRt (Lengths sizedNarrow_relCT)
 
 theorem body_relCT [VG.Proof.Rsa.X86.BatchLaw] (g : CallGeometry) (len : Lengths g) (sp : BitVec 32) (fit : sp.toNat + 68 ≤ 2 ^ 32)
-    (apart : ∀ r ∈ g.writes, Region.Disjoint ⟨sp.setWidth 64, 68⟩ r) :
+    (apart : ∀ r ∈ g.writes, Region.Disjoint ⟨sp.setWidth 64, 68⟩ r) (low4 : 4 ≤ sp.toNat)
+    (room4 : ∀ r ∈ g.writes, Region.Disjoint ⟨sp.setWidth 64 - BitVec.ofNat 64 4, 4⟩ r) :
     RelCT isa (fun s t => (Pair g s t ∧ s.gpr .esp = sp) ∧ inputBytes g s.mem 0 = inputBytes g t.mem 0)
       body (fun _ _ => True) := by
   let r := fun s t => ((Pair g s t ∧ s.gpr .esp = sp) ∧ s.zf = t.zf) ∧ inputBytes g s.mem 0 = inputBytes g t.mem 0
@@ -1561,8 +1591,8 @@ theorem body_relCT [VG.Proof.Rsa.X86.BatchLaw] (g : CallGeometry) (len : Lengths
     apply VG.RelCT.ite (M := isa) (c := .e) (P := r)
     · exact fun _ _ h => h.1.2
     · exact (sizedNarrow_relCT g len sp).mono
-        (fun _ _ h => ⟨⟨⟨h.1.1.1.1.left, h.1.1.1.2, fit, apart⟩,
-          ⟨h.1.1.1.1.right, h.1.1.1.1.sp.symm.trans h.1.1.1.2, fit, apart⟩⟩, h.1.2⟩)
+        (fun _ _ h => ⟨⟨⟨h.1.1.1.1.left, h.1.1.1.2, fit, apart, low4, room4⟩,
+          ⟨h.1.1.1.1.right, h.1.1.1.1.sp.symm.trans h.1.1.1.2, fit, apart, low4, room4⟩⟩, h.1.2⟩)
         (fun _ _ h => h)
     · exact (failure_relCT g).mono (fun _ _ h => h.1.1.1.1) (fun _ _ h => h)
   apply VG.RelCT.assoc
@@ -1758,7 +1788,8 @@ theorem operation_trace [VG.Proof.Rsa.X86.BatchLaw] {s t : State} (a : ABI s) (b
             rw [espu]
             exact VG.X86.Taint.frame_disjoint (n := 64) (by have := a.stackBound; omega_using [this]) (a.retApart r hr)
               (a.argsApart r hr)
-          obtain eq2 := (body_relCT (caller s) a.lengths_ok _ fit apart _ _ _ _ _ _ ⟨⟨pair, rfl⟩, same⟩ e2 f2).1
+          obtain eq2 := (body_relCT (caller s) a.lengths_ok _ fit apart (by rw [espu]; have := a.stackLow; omega_using [this])
+            (by rw [espu]; exact a.room4) _ _ _ _ _ _ ⟨⟨pair, rfl⟩, same⟩ e2 f2).1
           obtain ⟨hx, _, _, kx⟩ := wp_result (body_ok hs a.lengths_ok) e2
           obtain ⟨hy, _, _, ky⟩ := wp_result (body_ok hv a.lengths_ok) f2
           obtain next := pair.after hx hy kx ky (by decide)

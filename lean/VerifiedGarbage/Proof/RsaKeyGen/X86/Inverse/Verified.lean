@@ -1,5 +1,6 @@
 module
 
+import VerifiedGarbage.Proof.Rsa.X86.KeyRt.Loop
 public import VerifiedGarbage.Proof.RsaKeyGen.X86.Inverse.ConstantTime
 import VerifiedGarbage.Proof.Framework.Offset
 import VerifiedGarbage.Proof.MillerRabin.X86.WorkspaceFrame
@@ -56,7 +57,7 @@ variable {L : Lay}
 
 theorem subModP_ok {s : State} {B : Addr} {Z len N o a b : Nat} (h : RtWs L s B Z len N)
     (hN15 : 15 ≤ N) (ho : o < N) (ha : a < N) (hb : b < N) :
-    WP isa (seqs (subModP L o a b)) s fun t => RtWs L t B Z len N ∧ Keep B (kw len) [aT1, aT4, o] [sB] s.mem t.mem ∧
+    WP isa (seqs (subModP L o a b VG.Impl.Rsa.X86.Chain.loop)) s fun t => RtWs L t B Z len N ∧ Keep B (kw len) [aT1, aT4, o] [sB] s.mem t.mem ∧
       (num s.mem B (kw len) aNM + num s.mem B (kw len) aM = 2 ^ (32 * kw len) → num s.mem B (kw len) aZero = 0 →
         num s.mem B (kw len) a < num s.mem B (kw len) aM → num s.mem B (kw len) b < num s.mem B (kw len) aM →
         num t.mem B (kw len) o = subMod (num s.mem B (kw len) aM) (num s.mem B (kw len) a) (num s.mem B (kw len) b)) ∧
@@ -64,13 +65,13 @@ theorem subModP_ok {s : State} {B : Addr} {Z len N o a b : Nat} (h : RtWs L s B 
   have hsB : sB + 4 ≤ hdr := by decide
   unfold subModP
   rw [wp_seqs_cons (List.cons_ne_nil _ _)]
-  refine WP.mono (sub3_ok h (by idx) ha hb) fun t1 ⟨h1, k1, v1, b1, r1⟩ => ?_
+  refine WP.mono (VG.Proof.Rsa.X86.KeyRt.Loop.sub3_ok h (by idx) ha hb) fun t1 ⟨h1, k1, v1, b1, r1⟩ => ?_
   rw [wp_seqs_cons (List.cons_ne_nil _ _)]
   refine WP.mono (storeSlot_ok h1 hsB .ebx) fun t2 ⟨h2, k2, s2, r2⟩ => ?_
   rw [wp_seqs_cons (List.cons_ne_nil _ _)]
   refine WP.mono (sel_ok h2 (by idx) (by idx) (by idx) hsB (by rw [s2]; exact b1) (.inl (by idx)))
     fun t3 ⟨h3, k3, v3, r3⟩ => ?_
-  refine WP.mono (sub3_ok h3 ho (by idx) (by idx)) fun t ⟨h4, k4, v4, b4, r4⟩ => ?_
+  refine WP.mono (VG.Proof.Rsa.X86.KeyRt.Loop.sub3_ok h3 ho (by idx) (by idx)) fun t ⟨h4, k4, v4, b4, r4⟩ => ?_
   refine ⟨h4, Keep.join (k1.join k2 (js := [aT1, aT4, o]) (ds := [sB])) (k3.join k4 (js := [aT1, aT4, o]) (ds := [sB])),
     fun hNM hZ ha' hb' => ?_, (r1.mono (by decide)).trans ((r2.mono (by decide)).trans ((r3.mono (by decide)).trans (r4.mono (by decide))))⟩
   -- The values at the later states.
@@ -93,7 +94,7 @@ theorem subModP_ok {s : State} {B : Addr} {Z len N o a b : Nat} (h : RtWs L s B 
 
 /-- The halving of `[aT3]` modulo `m` into `[o]`. -/
 def halfModP (L : Lay) (o : Nat) : List (Prog isa) := [
-  .block (bitOf L sB aT3), sel L aT4 aZero aNM sB, sub3 L o aT3 aT4,
+  .block (bitOf L sB aT3), sel L aT4 aZero aNM sB, sub3 L o aT3 aT4 (VG.Impl.Rsa.X86.Chain.loop .sbb),
   .block [.alu .xor .ebx (.mem (VG.Impl.Mont.X86.sc sB))], half L o]
 
 theorem halfModP_ok {s : State} {B : Addr} {Z len N o : Nat} (h : RtWs L s B Z len N)
@@ -111,7 +112,7 @@ theorem halfModP_ok {s : State} {B : Addr} {Z len N o : Nat} (h : RtWs L s B Z l
   refine WP.mono (sel_ok h1 (by idx) (by idx) (by idx) hsB b1 (.inl (by idx)))
     fun t2 ⟨h2, k2, v2, r2⟩ => ?_
   rw [wp_seqs_cons (List.cons_ne_nil _ _)]
-  refine WP.mono (sub3_ok h2 ho (by idx) (by idx)) fun t3 ⟨h3, k3, v3, b3, r3⟩ => ?_
+  refine WP.mono (VG.Proof.Rsa.X86.KeyRt.Loop.sub3_ok h2 ho (by idx) (by idx)) fun t3 ⟨h3, k3, v3, b3, r3⟩ => ?_
   rw [wp_seqs_cons (List.cons_ne_nil _ _)]
   refine wp_logicS (.inr rfl) (readSrc_sc h3.ws.workspace (by have := h3.ws.hdr_le; unfold sB hdr at *; omega_arith))
     fun t4 u5 => WP.block_nil ?_
@@ -178,9 +179,9 @@ variable {L : Lay}
 /-- The first part of a step from the bank at `A` to the bank at `D`: `u`, `v`, and the masks. -/
 def invU (L : Lay) (A D : Nat) : List (Prog isa) := [
   .block (bitOf L sOdd A),
-  sub3 L aT1 A (A + 1),
+  sub3 L aT1 A (A + 1) (VG.Impl.Rsa.X86.Chain.loop .sbb),
   .block ([.store (VG.Impl.Mont.X86.sc sB) .ebx] ++ andS sC sOdd sB),
-  sub3 L aT2 (A + 1) A,
+  sub3 L aT2 (A + 1) A (VG.Impl.Rsa.X86.Chain.loop .sbb),
   sel L (D + 1) (A + 1) A sC,
   sel L aT3 aT1 aT2 sC,
   sel L D A aT3 sOdd,
@@ -224,7 +225,7 @@ theorem invU_ok {s : State} {B : Addr} {Z len N A D : Nat} (h : RtWs L s B Z len
   obtain v1 : num t1.mem B (kw len) (A + 1) = v := by rw [k1.num (by simp) (by simp; decide) fA1, hv]
   -- 2: `u - v`.
   rw [wp_seqs_cons (List.cons_ne_nil _ _)]
-  refine WP.mono (sub3_ok h1 (by idx) (by idx) (by idx)) fun t2 ⟨h2, k2, d2, b2, r2⟩ => ?_
+  refine WP.mono (VG.Proof.Rsa.X86.KeyRt.Loop.sub3_ok h1 (by idx) (by idx) (by idx)) fun t2 ⟨h2, k2, d2, b2, r2⟩ => ?_
   rw [u1, v1] at d2
   -- 3: the masks.
   rw [wp_seqs_cons (List.cons_ne_nil _ _)]
@@ -245,7 +246,7 @@ theorem invU_ok {s : State} {B : Addr} {Z len N A D : Nat} (h : RtWs L s B Z len
     rw [K3.num (by simp) (by simp; decide) fA1, k2.num (by idx) (by simp) fA1, v1]
   -- 4: `v - u`.
   rw [wp_seqs_cons (List.cons_ne_nil _ _)]
-  refine WP.mono (sub3_ok h3 (by idx) (by idx) (by idx)) fun t4 ⟨h4, k4, d4, b4, r4⟩ => ?_
+  refine WP.mono (VG.Proof.Rsa.X86.KeyRt.Loop.sub3_ok h3 (by idx) (by idx) (by idx)) fun t4 ⟨h4, k4, d4, b4, r4⟩ => ?_
   rw [u3, v3] at d4
   obtain cs4 : slot t4.mem B sC = (if u % 2 = 1 ∧ u < v then 1 else 0) := by
     rw [k4.slot hsC (by simp), c3']
@@ -316,13 +317,13 @@ variable {L : Lay}
 def invX (L : Lay) (A D : Nat) : List (Prog isa) :=
   [sel L (D + 3) (A + 3) (A + 2) sC, sel L aT1 aT3 aT2 sC, sel L aT3 (A + 2) aT1 sOdd]
 
-theorem invStep_eq (L : Lay) (A D : Nat) : VG.Impl.Rsa.X86.KeyRt.invStep L A D =
-    seqs (invU L A D ++ (subModP L aT3 (A + 2) (A + 3) ++ (subModP L aT2 (A + 3) (A + 2) ++
+theorem invStep_eq (L : Lay) (A D : Nat) : VG.Impl.Rsa.X86.KeyRt.invStep L A D VG.Impl.Rsa.X86.Chain.loop =
+    seqs (invU L A D ++ (subModP L aT3 (A + 2) (A + 3) VG.Impl.Rsa.X86.Chain.loop ++ (subModP L aT2 (A + 3) (A + 2) VG.Impl.Rsa.X86.Chain.loop ++
       (invX L A D ++ halfModP L (D + 2))))) := rfl
 
 theorem invStep_ok {s : State} {B : Addr} {Z len N A D : Nat} (h : RtWs L s B Z len N)
     (hN15 : 15 ≤ N) (hb : (A = 0 ∧ D = 4) ∨ (A = 4 ∧ D = 0)) :
-    WP isa (VG.Impl.Rsa.X86.KeyRt.invStep L A D) s fun t => RtWs L t B Z len N ∧
+    WP isa (VG.Impl.Rsa.X86.KeyRt.invStep L A D VG.Impl.Rsa.X86.Chain.loop) s fun t => RtWs L t B Z len N ∧
       Keep B (kw len) [D, D + 1, D + 2, D + 3, aT1, aT2, aT3, aT4] [sOdd, sB, sC] s.mem t.mem ∧
       (num s.mem B (kw len) aNM + num s.mem B (kw len) aM = 2 ^ (32 * kw len) → num s.mem B (kw len) aZero = 0 →
         num s.mem B (kw len) (A + 2) < num s.mem B (kw len) aM → num s.mem B (kw len) (A + 3) < num s.mem B (kw len) aM →
@@ -447,7 +448,7 @@ structure InvLoopI (L : Lay) (s0 : State) (B : Addr) (Z len N : Nat) (i : Nat) (
 
 theorem inverseBody_ok {s0 t : State} {B : Addr} {Z len N i : Nat} (hN15 : 15 ≤ N) 
     (inv : InvLoopI L s0 B Z len N i t) (hi : i < 32 * kw len) :
-    WP isa (.seq (VG.Impl.Rsa.X86.KeyRt.invStep L 0 4) (.seq (VG.Impl.Rsa.X86.KeyRt.invStep L 4 0)
+    WP isa (.seq (VG.Impl.Rsa.X86.KeyRt.invStep L 0 4 VG.Impl.Rsa.X86.Chain.loop) (.seq (VG.Impl.Rsa.X86.KeyRt.invStep L 4 0 VG.Impl.Rsa.X86.Chain.loop)
       (.block [.alu .sub .esi (.imm 1), .alu .cmp .esi (.imm 0)]))) t fun u =>
       InvLoopI L s0 B Z len N (i + 1) u ∧ u.zf = some (decide (i + 1 = 32 * kw len)) := by
   have h := inv.ws
@@ -496,7 +497,7 @@ theorem inverseBody_ok {s0 t : State} {B : Addr} {Z len N i : Nat} (hN15 : 15 �
     simp only [show 32 * kw len - i - 1 = 0 ↔ i + 1 = 32 * kw len by omega_using [hi]]
 
 theorem inverse_ok {s : State} {B : Addr} {Z len N : Nat} (h : RtWs L s B Z len N) (hN15 : 15 ≤ N) :
-    WP isa (VG.Impl.Rsa.X86.KeyRt.inverse L) s fun t => RtWs L t B Z len N ∧
+    WP isa (VG.Impl.Rsa.X86.KeyRt.inverse L VG.Impl.Rsa.X86.Chain.loop) s fun t => RtWs L t B Z len N ∧
       Keep B (kw len) invArrs invSlots s.mem t.mem ∧ Keeps [.eax, .ecx, .edx, .ebp, .ebx, .esi] s t ∧
       (num s.mem B (kw len) aNM + num s.mem B (kw len) aM = 2 ^ (32 * kw len) → num s.mem B (kw len) aZero = 0 →
         num s.mem B (kw len) aM % 2 = 1 → 1 < num s.mem B (kw len) aM →
@@ -562,7 +563,7 @@ structure Done (s t : State) : Prop where
   lt : num t.mem (base s) (kw (len s)) 3 < num s.mem (base s) (kw (len s)) aM
 
 theorem inner_noSp : NoSp (.seq (.block (VG.Impl.Rsa.X86.KeyRt.restoreEdi VG.Impl.RsaKeyGen.X86.Inverse.lay))
-    (.seq (VG.Impl.Rsa.X86.KeyRt.inverse VG.Impl.RsaKeyGen.X86.Inverse.lay) (.block Compact.restoreRegs))) :=
+    (.seq (VG.Impl.Rsa.X86.KeyRt.inverse VG.Impl.RsaKeyGen.X86.Inverse.lay VG.Impl.Rsa.X86.Chain.loop) (.block Compact.restoreRegs))) :=
   NoSp.of_all (by decide +kernel)
 
 theorem framed_ok {s : State} (h : contract.pre s) :

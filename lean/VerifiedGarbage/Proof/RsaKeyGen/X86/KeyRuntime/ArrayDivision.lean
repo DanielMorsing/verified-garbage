@@ -1,5 +1,6 @@
 module
 
+import VerifiedGarbage.Proof.Rsa.X86.KeyRt.Loop
 public import VerifiedGarbage.Proof.Rsa.X86.KeyWs
 public import VerifiedGarbage.Proof.Framework.Semantics
 public import VerifiedGarbage.Proof.RsaKeyGen.X86.KeyRuntime.Workspace
@@ -525,7 +526,7 @@ theorem divCall_ok {s : State} {B : Addr} {Z n N : Nat} (h : Ws s B Z n N) (boun
       (by simp only [VG.Proof.Rsa.X86.Keys.arr, VG.Proof.Rsa.X86.Keys.S]; omega_using [fit, nowrap])
     simpa only [val32, w32, Nat.mul_zero, Nat.add_zero] using e
   unfold divCall
-  refine WP.callBody (WP.mono (VG.Proof.Rsa.X86.KeyRt.div_ok H
+  refine WP.callBody (WP.mono (VG.Proof.Rsa.X86.KeyRt.Loop.div_ok H
     (by decide : 0 < 4) (by decide : 1 < 4) (by decide : 2 < 4) (by decide : 3 < 4)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) top') fun u ⟨hu, O, K, V⟩ => ?_)
   rw [hk] at O V
@@ -568,9 +569,9 @@ theorem divide_ok {s : State} {B : Addr} {Z n N : Nat} {w : Width}
   | modulus => exact divCall_ok h bound top
   | prime | exponent =>
     all_goals
-      change WP isa (VG.Impl.Rsa.X86.KeyRt.div _ 0 1 2 3) s _
+      change WP isa (VG.Impl.Rsa.X86.KeyRt.div _ 0 1 2 3 VG.Impl.Rsa.X86.Chain.loop) s _
       have H := shrinkRt (h.runtime hw) bound
-      have core := VG.Proof.Rsa.X86.KeyRt.div_ok H
+      have core := VG.Proof.Rsa.X86.KeyRt.Loop.div_ok H
         (by decide : 0 < 4) (by decide : 1 < 4) (by decide : 2 < 4) (by decide : 3 < 4)
         (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
         (by simpa only [kw_words h.width] using top)

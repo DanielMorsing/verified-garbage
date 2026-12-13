@@ -289,7 +289,7 @@ open VG VG.X86 VG.Proof.Mont VG.Proof.Mont.X86
 def frameTaint : VG.X86.Taint.T := { regs := .ofList [.esp], flags := false, argLen := 16, stk := [some 16] }
 
 def inner : Prog isa := .seq (.block (VG.Impl.Rsa.X86.KeyRt.restoreEdi VG.Impl.RsaKeyGen.X86.Inverse.lay))
-  (.seq (VG.Impl.Rsa.X86.KeyRt.inverse VG.Impl.RsaKeyGen.X86.Inverse.lay) (.block VG.Impl.Mont.X86.Compact.restoreRegs))
+  (.seq (VG.Impl.Rsa.X86.KeyRt.inverse VG.Impl.RsaKeyGen.X86.Inverse.lay VG.Impl.Rsa.X86.Chain.loop) (.block VG.Impl.Mont.X86.Compact.restoreRegs))
 
 theorem inner_checked : (VG.Taint.check sseTaint frameTaint inner (VG.Taint.hintOf sseTaint frameTaint inner)).isSome = true := by
   taint_decide

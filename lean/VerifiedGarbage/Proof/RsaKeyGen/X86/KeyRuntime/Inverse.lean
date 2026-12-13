@@ -1,5 +1,6 @@
 module
 
+import VerifiedGarbage.Proof.Rsa.X86.KeyRt.Loop
 public import VerifiedGarbage.Proof.RsaKeyGen.X86.KeyInverseFrame
 public import VerifiedGarbage.Proof.Rsa.X86.InvLoop
 public import VerifiedGarbage.Impl.RsaKeyGen.X86.KeyRuntime
@@ -209,7 +210,7 @@ theorem inverseBank_ok {s : State} {B : Addr} {Z len a m : Nat} {w : Width}
     rw [Ov.num (by decide) (by simp) fz, Ou.num (by decide) (by simp) fz, zero]
   obtain mV : num v.mem B (kw len) aM = m := by
     rw [Ov.num (by decide) (by simp) fm, Ou.num (by decide) (by simp) fm, modulus]
-  refine WP.mono (VG.Proof.Rsa.X86.KeyRt.sub3_ok hv (by decide) (by decide) (by decide))
+  refine WP.mono (VG.Proof.Rsa.X86.KeyRt.Loop.sub3_ok hv (by decide) (by decide) (by decide))
     fun t ⟨ht, Ot, subtract, bit, Kt⟩ => ?_
   rw [z, mV, Nat.zero_add] at subtract
   obtain borrow : (t.gpr .ebx).toNat = 1 := by
