@@ -185,6 +185,17 @@ less for more; `openShort`, which the model put below it, ran 50–150 more
 instructions for these, measured 1.5–8% slower on Neoverse N2 (#2865). -/
 def shortMin : List Instr := [.addImm .x .x9 .x7 15, .lsr .x .x9 .x9 5]
 
+/-- `x9 = 1` if the text's length `x7`, at most `shortMax`, is below 17,
+and 0 otherwise. -/
+def shortLow : List Instr := [.subImm .x .x9 .x7 17, .lsr .x .x9 .x9 63]
+
+/-- `x9` zero exactly when the text's length `x7` is from 17 to `shortMax`
+bytes: `shortThr`, then `shortLow` if it is at most `shortMax`. One test of
+`x9` then chooses the short path, so that `open` has one copy of
+`Fast.lean`'s path for the records on either side of the short ones, and
+longer records pay what `shortThr` alone cost. -/
+def shortSel : Prog isa := .seq (.block shortThr) (.ite (.nonzero .x .x9) (.block []) (.block shortLow))
+
 /-- The length in `x26`, the text in `x27`, the additional data's length in
 `x24` (`tb` may write `x5`), and `x25 = 16 n`: every length and pointer the
 path uses after `tb` is in a register. -/
@@ -226,6 +237,11 @@ def shortCtr : List Instr :=
 /-- One pass of the counter mode over `B₁`, stored back. -/
 def shortAes (nr : Nat) : Prog isa :=
   .block (Gcm.AArch64.Stitch.aesPart nr 0 ++ Gcm.AArch64.Stitch.stores 0)
+
+/-- `shortAes` for the number of rounds in `x22`, as one internal function
+that every short path calls. -/
+def shortAesCall : Prog isa :=
+  .call "vg_aes_gcm_short_aes" (Gcm.AArch64.Stitch.byRounds shortAes)
 
 /-- The `n` blocks at block `p` of `B₁` copied to block `p` of `B₂`, and the
 bytes there after the first `len` zeroed with one 16-byte store (into block
@@ -269,7 +285,7 @@ def sealShort (tb : List Instr) : Prog isa :=
   .seq (shortPre tb)
   (.seq textIn
   (.seq (.block shortCtr)
-  (.seq (Gcm.AArch64.Stitch.byRounds shortAes)
+  (.seq shortAesCall
   (.seq textOut
   (.seq aadIn
     (.block (lensB ++ shortGh ++ shortTag ++ restore)))))))
@@ -291,7 +307,7 @@ def openShortG (to : Bool) (tb : List Instr) : Prog isa :=
   (.seq ctToB2
   (.seq aadIn
   (.seq (.block (lensB ++ shortGh ++ shortCtr))
-  (.seq (Gcm.AArch64.Stitch.byRounds shortAes)
+  (.seq shortAesCall
   (.seq (.block (shortTagAt uO))
   (.seq cmp
   (.seq (.block [imm .x24 1, .sub .x .x24 .x24 .x10])
@@ -327,8 +343,7 @@ def openWithSG (to : Bool) (w : Nat) (tb : List Instr) (cl : Prog isa) (sh : Boo
   .seq (.block (openEntryG to w))
     (.seq cond (.ite (.zero .x .x10)
       (if sh then
-        .seq (.block shortThr) (.ite (.zero .x .x9)
-          (.seq (.block shortMin) (.ite (.zero .x .x9) (openFastPG c to cl) (openShortFG to tb)))
+        .seq shortSel (.ite (.zero .x .x9) (openShortFG to tb)
           (.seq (.block thr) (.ite (.zero .x .x9) (openFastPG c to cl) (openFastSG c to tb cl))))
       else .seq (.block thr) (.ite (.zero .x .x9) (openFastPG c to cl) (openFastSG c to tb cl)))
       (openRestG c to)))
