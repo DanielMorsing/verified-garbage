@@ -158,7 +158,8 @@ def emit_check(edits: dict, added: pathlib.Path | None = None) -> str | None:
                 added.write_text(PRIVATE_TEXT)
             for p, text in edits.items():
                 p.write_text(text)
-            r = subprocess.run(["lake", "env", "lean", "--run", "EmitOne.lean", "--check", TARGET],
+            r = subprocess.run(["lake", "--log-level=warning", "lean", "EmitOne.lean", "--",
+                                "-Dprofiler=false", "--run", "EmitOne.lean", "--check", TARGET],
                                cwd=LEAN, capture_output=True, text=True)
         finally:
             for p, copy in saved.items():
