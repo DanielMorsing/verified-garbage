@@ -15,6 +15,7 @@ CI runs each of these, and fails if it does:
 | `audit_negative.py` | The axiom audit rejects an axiom hidden in a Lean module |
 | `check_arch_gates.py` | Tests and benchmarks are built on exactly the architectures of the code they run |
 | `check_case_collisions.py` | No two tracked paths differ only in case |
+| `check_dit.py` | Only operations on public data run without data independent timing, and turning it on has the barrier Apple asks for |
 | `audit_base.py check` | The list of Lean's and Mathlib's non-standard axioms covers every module the project imports |
 | `check_lean_headers.py` | Every import Lean reads is on a line of its own, where the checks that read text see it |
 | `check_lean_imports.py` | The import discipline between `TCB/`, `Spec/`, `Impl/` and `Proof/` |
