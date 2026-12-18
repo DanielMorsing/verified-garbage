@@ -3,7 +3,8 @@
 #![cfg(any(
     target_arch = "x86_64",
     target_arch = "aarch64",
-    all(target_arch = "powerpc64", target_endian = "little")
+    all(target_arch = "powerpc64", target_endian = "little"),
+    target_arch = "arm"
 ))]
 
 super::slhdsa::slhdsa_tests!(
