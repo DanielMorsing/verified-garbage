@@ -101,7 +101,7 @@ theorem lblock_ok {p : Params} (hz : Sz p) {σ t : State} (hK : VG p σ) (hc : C
   · exact hc.of_frame hz.n32 hK k₄.rd k₄.wr k₄.sp (k₄.gpr .r19 (by decide)) (k₄.gpr .r24 (by decide))
       (k₄.gpr .r28 (by decide)) (fun r hr => k₄.gpr r (by revert r; decide)) (by rw [hm]; exact f₁)
       (adrs_free hz.n32 σ)
-  · rw [hm]; exact Sign.env_adrs hz.n32 he.seedA he.seedB f₁ a₁
+  · rw [hm]; exact Sign.env_adrs hz.n32 he.seedA he.seedB he.tab f₁ a₁
   · rw [v₄.other _ (by decide), v₃.other _ (by decide), v₂.gpr, k₁.gpr .r19 (by decide), hc.r19]
   · rw [v₄.other _ (by decide), v₃.gpr, v₂.other _ (by decide), k₁.gpr .r23 (by decide)]
   · rw [v₄.gpr, v₃.other _ (by decide), v₂.other _ (by decide), k₁.gpr .r20 (by decide)]
@@ -177,13 +177,15 @@ theorem xmss_sig {p : Params} (hp : VPar p) {σ u : State} (hK : VG p σ) (hsl :
     (hK.stk_sig.sub_right (Offset.sub_base _ (by rw [hsl]; exact hoff))).symm, sigH,
     KeyGen.chunk_bytesAt _ _ hj, KeyGen.addr_add, Nat.mul_comm p.xmssSigLen j]
 
-/-- `xmssPk` makes no frames, if its `thash4` makes none. -/
-theorem xmssPk_noFrames (p : Params) {f : Impl.SlhDsa.PPC64LE.Shake.Fns} (h : f.t4.noFrames = true) :
+/-- `xmssPk` makes no frames, if its `thash4` and `thash1` make none. -/
+theorem xmssPk_noFrames (p : Params) {f : Impl.SlhDsa.PPC64LE.Shake.Fns} (h : f.t4.noFrames = true)
+    (h1 : f.t1.noFrames = true) :
     (Impl.SlhDsa.PPC64LE.Verify.xmssPk p f).noFrames = true := by
   simp [Impl.SlhDsa.PPC64LE.Verify.xmssPk, Impl.SlhDsa.PPC64LE.Verify.chainGroup,
     Impl.SlhDsa.PPC64LE.Verify.stepBody, Impl.SlhDsa.PPC64LE.Verify.restoreLane,
-    Impl.SlhDsa.PPC64LE.Verify.wotsPk, Impl.SlhDsa.PPC64LE.Verify.pathBody, Impl.SlhDsa.PPC64LE.thashCall,
-    Code.noFrames, h]
+    Impl.SlhDsa.PPC64LE.Verify.wotsPk, Impl.SlhDsa.PPC64LE.Verify.pathBody, Impl.SlhDsa.PPC64LE.Verify.permTable,
+    Impl.SlhDsa.PPC64LE.Verify.sortChains, Impl.SlhDsa.PPC64LE.Verify.scanStep, Impl.SlhDsa.PPC64LE.thashCall,
+    Code.noFrames, h, h1]
 
 /-- One layer. -/
 theorem layer_ok {p : Params} (hp : VPar p) {f : Impl.SlhDsa.PPC64LE.Shake.Fns}
